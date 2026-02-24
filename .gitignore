@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Archivos comprimidos
+*.rar
+*.zip
+
+# Logs
+*.log
+newrelic_agent.log
+
+# Variables de entorno
+.env
+.env.*
+
+# Builds
+dist/
+build/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Batch
+*.bat
