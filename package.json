@@ -10,6 +10,8 @@
   "author": "RLEP",
   "license": "ISC",
   "dependencies": {
+    "aws-sdk": "^2.1693.0",
+    "axios": "^1.14.0",
     "bluebird": "^3.5.3",
     "body-parser": "^1.18.3",
     "debug": "^4.1.1",

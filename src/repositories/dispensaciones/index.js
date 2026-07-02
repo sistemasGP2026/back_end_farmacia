@@ -16,6 +16,22 @@ const v1options = {
 
 uuidv1(v1options);
 
+
+const META_MENSUAL_MINUTOS = 1440;
+const UMBRAL_RIESGO_MINUTOS = 2160;
+
+function obtenerClasificacionIndicador(promedioMinutos) {
+  if (promedioMinutos <= META_MENSUAL_MINUTOS) {
+    return 'CUMPLE';
+  }
+
+  if (promedioMinutos <= UMBRAL_RIESGO_MINUTOS) {
+    return 'EN RIESGO';
+  }
+
+  return 'CRITICO';
+}
+
 const repo = {
 
   listar: async (CodigoSede) => {
@@ -265,6 +281,7 @@ const repo = {
             Aprovechamiento: "$ArrayMedicamentos.Aprovechamiento",
             NombreUnidadFuncional: "$ArrayMedicamentos.NombreUnidadFuncional",
             CodigoUnidadFuncional: "$ArrayMedicamentos.CodigoUnidadFuncional",
+            UsuarioSolicitante: "$ArrayMedicamentos.NombreUsuario",
             CodigoBodegaUsuario: "$CodigoBodegaUsuario",
             NombreBodegaUsuario: "$NombreBodegaUsuario"
           }
@@ -282,6 +299,313 @@ const repo = {
         datos: response,
         failure_code: failure_code,
         failure_message: failure_message,
+      };
+
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
+  },
+
+  informeTiempoCiclo: async (objData) => {
+    try {
+      let query = {};
+
+      if (objData.FechaInicio != null && objData.FechaInicio != "" && objData.FechaFin != null && objData.FechaFin != "") {
+        let Fin = objData.FechaFin + ":59.999Z";
+        let FechaInicio = objData.FechaInicio + ":00.000Z";
+        query.FechaRegistro = { $gte: new Date(FechaInicio), $lte: new Date(Fin) };
+      }
+
+      if (objData.Sede) {
+        query.CodigoCentroAtencion = objData.Sede;
+      }
+
+      let response = await Model.aggregate([
+        { $match: query },
+        { $unwind: "$ArrayMedicamentos" },
+        {
+          $addFields: {
+            FechaPrescripcionDate: {
+              $convert: {
+                input: "$ArrayMedicamentos.FechaPrescripcion",
+                to: "date",
+                onError: null,
+                onNull: null
+              }
+            }
+          }
+        },
+        {
+          $match: {
+            FechaRegistro: { $ne: null },
+            FechaPrescripcionDate: { $ne: null }
+          }
+        },
+        {
+          $addFields: {
+            TiempoCicloMinutos: {
+              $divide: [
+                { $subtract: ["$FechaRegistro", "$FechaPrescripcionDate"] },
+                60000
+              ]
+            },
+            ServicioSolicitante: {
+              $ifNull: [
+                "$ArrayMedicamentos.NombreUnidadFuncional",
+                "$UnidadFuncional"
+              ]
+            },
+            TipoOrden: {
+              $ifNull: ["$ArrayMedicamentos.TipoOrden", "NO_CLASIFICADA"]
+            },
+            Turno: {
+              $switch: {
+                branches: [
+                  {
+                    case: {
+                      $and: [
+                        {
+                          $gte: [
+                            { $hour: { date: "$FechaRegistro", timezone: "America/Bogota" } },
+                            6
+                          ]
+                        },
+                        {
+                          $lt: [
+                            { $hour: { date: "$FechaRegistro", timezone: "America/Bogota" } },
+                            14
+                          ]
+                        }
+                      ]
+                    },
+                    then: "MANANA"
+                  },
+                  {
+                    case: {
+                      $and: [
+                        {
+                          $gte: [
+                            { $hour: { date: "$FechaRegistro", timezone: "America/Bogota" } },
+                            14
+                          ]
+                        },
+                        {
+                          $lt: [
+                            { $hour: { date: "$FechaRegistro", timezone: "America/Bogota" } },
+                            22
+                          ]
+                        }
+                      ]
+                    },
+                    then: "TARDE"
+                  }
+                ],
+                default: "NOCHE"
+              }
+            }
+          }
+        },
+        {
+          $match: {
+            TiempoCicloMinutos: { $gte: 0 }
+          }
+        },
+        {
+          $facet: {
+            mensual: [
+              {
+                $group: {
+                  _id: null,
+                  OrdenesDispensadas: { $sum: 1 },
+                  PromedioMinutos: { $avg: "$TiempoCicloMinutos" },
+                  MinimoMinutos: { $min: "$TiempoCicloMinutos" },
+                  MaximoMinutos: { $max: "$TiempoCicloMinutos" }
+                }
+              }
+            ],
+            diario: [
+              {
+                $group: {
+                  _id: {
+                    Fecha: {
+                      $dateToString: {
+                        format: "%Y-%m-%d",
+                        date: "$FechaRegistro",
+                        timezone: "America/Bogota"
+                      }
+                    }
+                  },
+                  OrdenesDispensadas: { $sum: 1 },
+                  PromedioMinutos: { $avg: "$TiempoCicloMinutos" }
+                }
+              },
+              { $sort: { "_id.Fecha": 1 } },
+              {
+                $project: {
+                  _id: 0,
+                  Fecha: "$_id.Fecha",
+                  OrdenesDispensadas: 1,
+                  PromedioMinutos: "$PromedioMinutos",
+                  PromedioHoras: {
+                    $divide: ["$PromedioMinutos", 60]
+                  }
+                }
+              }
+            ],
+            porTurno: [
+              {
+                $group: {
+                  _id: "$Turno",
+                  OrdenesDispensadas: { $sum: 1 },
+                  PromedioMinutos: { $avg: "$TiempoCicloMinutos" }
+                }
+              },
+              { $sort: { OrdenesDispensadas: -1 } },
+              {
+                $project: {
+                  _id: 0,
+                  Turno: "$_id",
+                  OrdenesDispensadas: 1,
+                  PromedioMinutos: "$PromedioMinutos",
+                  PromedioHoras: {
+                    $divide: ["$PromedioMinutos", 60]
+                  }
+                }
+              }
+            ],
+            porServicioSolicitante: [
+              {
+                $group: {
+                  _id: "$ServicioSolicitante",
+                  OrdenesDispensadas: { $sum: 1 },
+                  PromedioMinutos: { $avg: "$TiempoCicloMinutos" }
+                }
+              },
+              { $sort: { OrdenesDispensadas: -1 } },
+              {
+                $project: {
+                  _id: 0,
+                  ServicioSolicitante: { $ifNull: ["$_id", "NO_REGISTRADO"] },
+                  OrdenesDispensadas: 1,
+                  PromedioMinutos: "$PromedioMinutos",
+                  PromedioHoras: {
+                    $divide: ["$PromedioMinutos", 60]
+                  }
+                }
+              }
+            ],
+            porTipoOrden: [
+              {
+                $group: {
+                  _id: "$TipoOrden",
+                  OrdenesDispensadas: { $sum: 1 },
+                  PromedioMinutos: { $avg: "$TiempoCicloMinutos" }
+                }
+              },
+              { $sort: { OrdenesDispensadas: -1 } },
+              {
+                $project: {
+                  _id: 0,
+                  TipoOrden: { $ifNull: ["$_id", "NO_CLASIFICADA"] },
+                  OrdenesDispensadas: 1,
+                  PromedioMinutos: "$PromedioMinutos",
+                  PromedioHoras: {
+                    $divide: ["$PromedioMinutos", 60]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]);
+
+      const resultado = response && response.length > 0 ? response[0] : {};
+      const mensual = resultado.mensual && resultado.mensual.length > 0 ? resultado.mensual[0] : null;
+
+      const promedioMensualMinutos = mensual ? Number(mensual.PromedioMinutos.toFixed(2)) : 0;
+      const clasificacionMensual = obtenerClasificacionIndicador(promedioMensualMinutos);
+
+      const medicionDiaria = (resultado.diario || []).map((dia) => {
+        return {
+          ...dia,
+          PromedioMinutos: Number(dia.PromedioMinutos.toFixed(2)),
+          PromedioHoras: Number(dia.PromedioHoras.toFixed(2)),
+          Clasificacion: obtenerClasificacionIndicador(dia.PromedioMinutos)
+        };
+      });
+
+      const porTurno = (resultado.porTurno || []).map((item) => {
+        return {
+          ...item,
+          PromedioMinutos: Number(item.PromedioMinutos.toFixed(2)),
+          PromedioHoras: Number(item.PromedioHoras.toFixed(2))
+        };
+      });
+
+      const porServicioSolicitante = (resultado.porServicioSolicitante || []).map((item) => {
+        return {
+          ...item,
+          PromedioMinutos: Number(item.PromedioMinutos.toFixed(2)),
+          PromedioHoras: Number(item.PromedioHoras.toFixed(2))
+        };
+      });
+
+      const porTipoOrden = (resultado.porTipoOrden || []).map((item) => {
+        return {
+          ...item,
+          PromedioMinutos: Number(item.PromedioMinutos.toFixed(2)),
+          PromedioHoras: Number(item.PromedioHoras.toFixed(2))
+        };
+      });
+
+      let status = constants.SUCCEEDED_MESSAGE;
+
+      return {
+        status: status,
+        datos: {
+          FichaTecnica: {
+            NombreIndicador: 'Tiempo de ciclo de dispensacion',
+            Proceso: 'Dispensacion de medicamentos - Farmacia hospitalaria',
+            TipoIndicador: 'Eficiencia / Calidad del servicio',
+            TendenciaEsperada: 'Descendente',
+            Formula: 'Tiempo de ciclo = FechaRegistro - FechaPrescripcion',
+            UnidadMedida: 'Minutos por orden dispensada',
+            FrecuenciaMedicion: 'Diaria',
+            FrecuenciaAnalisis: 'Mensual',
+            TiempoRespuestaIndicador: 'Informe mensual en los primeros 5 dias habiles del mes siguiente',
+            MetaInstitucionalMinutos: META_MENSUAL_MINUTOS,
+            Rangos: {
+              Cumple: 'Promedio mensual <= 1440 minutos (24h)',
+              EnRiesgo: 'Promedio mensual > 1440 y <= 2160 minutos (36h)',
+              Critico: 'Promedio mensual > 2160 minutos (>36h)'
+            }
+          },
+          ResumenMensual: {
+            OrdenesDispensadas: mensual ? mensual.OrdenesDispensadas : 0,
+            PromedioMinutos: promedioMensualMinutos,
+            PromedioHoras: Number((promedioMensualMinutos / 60).toFixed(2)),
+            MinimoMinutos: mensual ? Number(mensual.MinimoMinutos.toFixed(2)) : 0,
+            MaximoMinutos: mensual ? Number(mensual.MaximoMinutos.toFixed(2)) : 0,
+            Clasificacion: clasificacionMensual
+          },
+          MedicionDiaria: medicionDiaria,
+          Desagregacion: {
+            PorTipoOrden: porTipoOrden,
+            PorTurno: porTurno,
+            PorServicioSolicitante: porServicioSolicitante
+          },
+          ParametrosConsulta: {
+            FechaInicio: objData.FechaInicio || null,
+            FechaFin: objData.FechaFin || null,
+            Sede: objData.Sede || null
+          }
+        },
+        failure_code: undefined,
+        failure_message: undefined,
       };
 
     } catch (e2) {

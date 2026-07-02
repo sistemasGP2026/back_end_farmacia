@@ -78,5 +78,7 @@ const devolucionesSchema = schema({
 
 });
 
+devolucionesSchema.index({ FechaRegistro: 1 });
+
 const devoluciones = mongoose.model('devoluciones', devolucionesSchema);
 module.exports = devoluciones;

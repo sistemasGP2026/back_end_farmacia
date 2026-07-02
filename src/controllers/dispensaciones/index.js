@@ -14,6 +14,7 @@ const informeAprovechamiento = require('./informeAprovechamiento')
 const consultarHistorial = require('./consultarHistorial')
 const informeDescuentos = require('./informeDescuentos')
 const informePeriodo = require('./informePeriodo')
+const informeTiempoCiclo = require('./informeTiempoCiclo')
 
 module.exports = {
   buscar,
@@ -31,5 +32,6 @@ module.exports = {
   informeAprovechamiento,
   consultarHistorial,
   informeDescuentos,
-  informePeriodo
+  informePeriodo,
+  informeTiempoCiclo
 }

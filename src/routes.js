@@ -33,6 +33,8 @@ module.exports = () => {
     const motivo_devolucionesController = require('./controllers/motivo_devoluciones')
     const solicitudescirugiasController = require('./controllers/solicitudescirugias')
     const cirugiaseguimientosController = require('./controllers/cirugiaseguimientos')
+    const seguimientosalmacenamientosController = require('./controllers/seguimientosalmacenamientos')
+    const serviciosseguimientoController = require('./controllers/serviciosseguimiento')
     const divisionPoliticaController = require('./controllers/divisionPolitica');
     const prescripcionesLogsController = require('./controllers/prescripcioneslogs');
     const homologacionBodegasPorSedesController = require('./controllers/homologacionBodegasPorSedes');
@@ -68,6 +70,7 @@ module.exports = () => {
 
     //solicitudes_requisiciones
     requestsRouter.get('/solicitudes_requisiciones/listar/:value', solicitudes_requisicionesController.listar);
+    requestsRouter.get('/requisiciones/resumen/ultimos-3-meses', solicitudes_requisicionesController.resumenUltimosTresMeses);
     requestsRouter.get('/solicitudes_requisiciones/:key/:value', solicitudes_requisicionesController.buscar);
     requestsRouter.post('/solicitudes_requisiciones/insertar', solicitudes_requisicionesController.insertar);
     requestsRouter.post('/solicitudes_requisiciones/eliminar', solicitudes_requisicionesController.eliminar);
@@ -76,6 +79,7 @@ module.exports = () => {
     requestsRouter.get('/solicitudes_requisiciones/listarPorIdentificacion/:value/:key', solicitudes_requisicionesController.listarPorIdentificacion);
     requestsRouter.get('/solicitudes_requisiciones/listarporestado/:value/:key', solicitudes_requisicionesController.listarporestado);
     requestsRouter.post('/solicitudes_requisiciones/consultar', solicitudes_requisicionesController.consultar);
+    
 
     //requsiciones
     requestsRouter.post('/requisiciones/informes', solicitudes_requisicionesController.informe);
@@ -117,6 +121,24 @@ module.exports = () => {
     requestsRouter.post('/cirugiaseguimiento/eliminar', cirugiaseguimientosController.eliminar);
     requestsRouter.post('/cirugiaseguimiento/actualizar', cirugiaseguimientosController.actualizar);
 
+    //seguimientosalmacenamientos
+    requestsRouter.get('/seguimientosalmacenamientos/listar/:value', seguimientosalmacenamientosController.listar);
+    requestsRouter.get('/seguimientosalmacenamientos/:key/:value', seguimientosalmacenamientosController.buscar);
+    requestsRouter.post('/seguimientosalmacenamientos/insertar', seguimientosalmacenamientosController.insertar);
+    requestsRouter.post('/seguimientosalmacenamientos/eliminar', seguimientosalmacenamientosController.eliminar);
+    requestsRouter.post('/seguimientosalmacenamientos/actualizar', seguimientosalmacenamientosController.actualizar);
+    requestsRouter.post('/seguimientosalmacenamientos/evidencia/upload', seguimientosalmacenamientosController.uploadEvidencia);
+    requestsRouter.post('/seguimientosalmacenamientos/informeAdherencia', seguimientosalmacenamientosController.informeAdherencia);
+    requestsRouter.post('/seguimientosalmacenamientos/listarHistorial', seguimientosalmacenamientosController.listarHistorial);
+
+ 
+    //serviciosseguimiento
+    requestsRouter.get('/serviciosseguimiento/listar/:value', serviciosseguimientoController.listar);
+    requestsRouter.get('/serviciosseguimiento/:key/:value', serviciosseguimientoController.buscar);
+    requestsRouter.post('/serviciosseguimiento/insertar', serviciosseguimientoController.insertar);
+    requestsRouter.post('/serviciosseguimiento/eliminar', serviciosseguimientoController.eliminar);
+    requestsRouter.post('/serviciosseguimiento/actualizar', serviciosseguimientoController.actualizar);
+
     //empresa_unidades
     requestsRouter.get('/empresa_unidades/listar/:value', empresa_unidadesController.listar);
     requestsRouter.get('/empresa_unidades/:key/:value', empresa_unidadesController.buscar);
@@ -128,6 +150,9 @@ module.exports = () => {
     //prescripciones
     requestsRouter.post('/prescripciones/listarPorPacientes/', prescripcionesController.listarPorPacientes);
     requestsRouter.get('/prescripciones/eliminarPorAdmision/:value', prescripcionesController.eliminarPorAdmision);
+    requestsRouter.get('/prescripciones/archivadas/ultimos-6-meses', prescripcionesController.archivadasUltimosSeisMeses);
+    requestsRouter.get('/prescripciones/archivadas/ultimos-3-meses', prescripcionesController.archivadasUltimosSeisMeses);
+    requestsRouter.get('/prescripciones/resumen/mes-actual', prescripcionesController.resumenMesActual);
     requestsRouter.get('/prescripciones/:key/:value', prescripcionesController.buscar);
     requestsRouter.post('/prescripciones/insertar', prescripcionesController.insertar);
     requestsRouter.post('/prescripciones/eliminar', prescripcionesController.eliminar);
@@ -138,6 +163,7 @@ module.exports = () => {
     requestsRouter.post('/prescripciones/informe', prescripcionesController.informe);
     requestsRouter.post('/prescripciones/ActualizarUnidad', prescripcionesController.ActualizarUnidad);
     requestsRouter.post('/prescripciones/informeGlobal', prescripcionesController.informeGlobal);
+    
     
 
     //prescripcionesLogs
@@ -156,6 +182,7 @@ module.exports = () => {
     //devoluciones
     requestsRouter.post('/devoluciones/listarPorPacientes/', devolucionesController.listarPorPacientes);
     requestsRouter.get('/devoluciones/consultarporAdmision/:value', devolucionesController.consultarporAdmision);
+    requestsRouter.get('/devoluciones/resumen/ultimos-3-meses', devolucionesController.resumenUltimosTresMeses);
     requestsRouter.get('/devoluciones/:key/:value', devolucionesController.buscar);
     requestsRouter.post('/devoluciones/insertar', devolucionesController.insertar);
     requestsRouter.post('/devoluciones/eliminar', devolucionesController.eliminar);
@@ -163,6 +190,7 @@ module.exports = () => {
     requestsRouter.post('/devoluciones/agruparPacientes', devolucionesController.agruparPacientes);
     requestsRouter.get('/devoluciones/consultarFiltros', devolucionesController.consultarFiltros);
     requestsRouter.post('/devoluciones/informe', devolucionesController.informe);
+    
 
 
     //devoluciones Aprovechamiento Confirmadas
@@ -180,6 +208,7 @@ module.exports = () => {
     requestsRouter.get('/dispensaciones/:key/:value', dispensacionesController.buscar);
     requestsRouter.post('/dispensaciones/insertar', dispensacionesController.insertar);
     requestsRouter.post('/dispensaciones/informe', dispensacionesController.informe);
+    requestsRouter.post('/dispensaciones/informeTiempoCiclo', dispensacionesController.informeTiempoCiclo);
     requestsRouter.post('/dispensaciones/informeAprovechamiento', dispensacionesController.informeAprovechamiento);
     requestsRouter.post('/dispensaciones/informeAuditoriaMedicamentos', dispensacionesController.AudiroriaMedicamentos);
     requestsRouter.post('/dispensaciones/eliminar', dispensacionesController.eliminar);

@@ -57,7 +57,11 @@ const dispensacionesSchema = schema({
         Estado: String,
         Pedido24horas: String,
         NombreUnidadFuncional: String,
-        CodigoUnidadFuncional: String
+        CodigoUnidadFuncional: String,
+        InconsistenciaDispensacion: Boolean,
+        FechaInconsistencia: Date,
+        UsuarioInconsistencia: String,
+        IdentificacionUsuarioInconsistencia: String
     }]
     
 

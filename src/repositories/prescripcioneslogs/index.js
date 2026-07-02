@@ -520,7 +520,9 @@ const repo = {
       if (objData.UnidadFuncional) {
         query.CodigoUnidadFuncional = objData.UnidadFuncional;
       }
- 
+      if (objData.IdentificacionPaciente) {
+        query.IdentificacionPaciente = objData.IdentificacionPaciente;
+      }
       
 
       //find object

@@ -10,6 +10,8 @@ const eliminarPorId = require('./eliminarPorId');
 const informe = require('./informe');
 const ActualizarUnidad = require('./ActualizarUnidad');
 const informeGlobal = require('./informeGlobal');
+const archivadasUltimosSeisMeses = require('./archivadasUltimosTresMeses');
+const resumenMesActual = require('./resumenMesActual');
 
 module.exports = {
   listarPorPacientes,
@@ -23,5 +25,7 @@ module.exports = {
   eliminarPorId,
   informe,
   ActualizarUnidad,
-  informeGlobal
+  informeGlobal,
+  archivadasUltimosSeisMeses,
+  resumenMesActual
 }

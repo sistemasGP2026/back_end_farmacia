@@ -91,6 +91,10 @@ const repo = {
             , NoPos: "$NoPos"
             , Pedido24horas: "$Pedido24horas"
             , Aprovechamiento: "$Aprovechamiento"
+            , InconsistenciaDispensacion: "$InconsistenciaDispensacion"
+            , FechaInconsistencia: "$FechaInconsistencia"
+            , UsuarioInconsistencia: "$UsuarioInconsistencia"
+            , IdentificacionUsuarioInconsistencia: "$IdentificacionUsuarioInconsistencia"
             , NombreCompleto: { $concat: ["$Nom1Paciente", " ", "$Nom2Paciente", " ", "$APe1Paciente", " ", "$Ape2Paciente"] }
           }
         },
@@ -357,28 +361,42 @@ const repo = {
       };
     }
   },
+
   eliminarPorAdmision: async (Admision) => {
     try {
       let status, failure_code, failure_message;
 
       let objFiltro = { Caso: Admision };
+      let estado = "";
+      // Buscar las prescripciones antes de eliminarlas
+      let prescripcionesAArchivar = await Model.find(objFiltro).lean();
 
-      //find object
+      // Eliminar las prescripciones
       let response = await Model.deleteMany(objFiltro);
 
-      //set values
-      if (response != null && response.length > 0) {
-        //Set status
-        status = constants.SUCCEEDED_MESSAGE;
-      } else {
-        //Set status
-        status = constants.SUCCEEDED_MESSAGE;
+      // Si la eliminación fue exitosa y había registros, archivarlos en logs
+      if (prescripcionesAArchivar != null && prescripcionesAArchivar.length > 0) {
+        estado = 'Exitoso';
+        const logsAInsertar = prescripcionesAArchivar.map(p => {
+          const { _id, __v, ...resto } = p;
+          return {
+            ...resto,
+            FechaEliminacion: new Date(),
+            MotivoEliminacion: "ELIMINACION POR ADMISION",
+            UsuarioEliminacion: "SISTEMA"
+          };
+        });
+        await ModelLogs.insertMany(logsAInsertar);
+      }else{
+        estado = 'Exitoso';
       }
+
+      status = constants.SUCCEEDED_MESSAGE;
 
       //return response
       return {
         status: status,
-        datos: response,
+        estado: estado,
         failure_code: failure_code,
         failure_message: failure_message,
       };
@@ -390,6 +408,7 @@ const repo = {
       };
     }
   },
+
   agruparPacientes: async (objData) => {
     try {
       //find query
@@ -827,6 +846,245 @@ const repo = {
         failure_message: failure_message,
       };
 
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
+  },
+
+  archivarPrescripcionesVencidas: async (options = {}) => {
+    try {
+      const hours = Number(options.hours) || 48;
+      const batchSize = Number(options.batchSize) || 500;
+      const now = options.now ? new Date(options.now) : new Date();
+      // Las fechas en BD están guardadas como hora local Colombia (UTC-5) sin offset.
+      // Se resta el offset para no archivar prescripciones que aún no cumplen las horas reales.
+      const timezoneOffsetMs = 5 * 60 * 60 * 1000; // UTC-5 Colombia
+      const cutoffDate = new Date(now.getTime() - (hours * 60 * 60 * 1000) - timezoneOffsetMs);
+      const usuarioEliminacion = options.usuarioEliminacion || 'SCHEDULER';
+      const motivoEliminacion = options.motivoEliminacion || 'ARCHIVO AUTOMATICO > 48 HORAS';
+      const objetivo = options.objetivo || 'ARCHIVO_AUTOMATICO';
+
+      const documentos = await Model.find({
+        FechaRegistro: { $lt: cutoffDate }
+      })
+        .sort({ FechaRegistro: 1 })
+        .limit(batchSize)
+        .lean();
+
+      if (!documentos.length) {
+        return {
+          status: constants.SUCCEEDED_MESSAGE,
+          datos: {
+            processedCount: 0,
+            archivedCount: 0,
+            deletedCount: 0,
+            cutoffDate,
+          },
+        };
+      }
+
+      const documentosArchivados = documentos.map(documento => ({
+        ...documento,
+        UsuarioEliminacion: documento.UsuarioEliminacion || usuarioEliminacion,
+        FechaEliminacion: documento.FechaEliminacion || now,
+        MotivoEliminacion: documento.MotivoEliminacion || motivoEliminacion,
+        objetivo: documento.objetivo || objetivo,
+      }));
+
+      const operacionesLogs = documentosArchivados.map(documento => ({
+        updateOne: {
+          filter: { _id: documento._id },
+          update: { $set: documento },
+          upsert: true,
+        }
+      }));
+
+      const resultadoLogs = await ModelLogs.bulkWrite(operacionesLogs, { ordered: false });
+      const ids = documentos.map(documento => documento._id);
+      const resultadoDelete = await Model.deleteMany({ _id: { $in: ids } });
+
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos: {
+          processedCount: documentos.length,
+          archivedCount: (resultadoLogs.upsertedCount || 0) + (resultadoLogs.modifiedCount || 0),
+          deletedCount: resultadoDelete.deletedCount || 0,
+          cutoffDate,
+        },
+      };
+
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
+  },
+
+  obtenerResumenMesActual: async () => {
+    try {
+      const now = new Date();
+      const inicioMesActual = new Date(now.getFullYear(), now.getMonth(), 1);
+
+      const response = await Model.aggregate([
+        {
+          $match: {
+            FechaRegistro: { $gte: inicioMesActual, $lte: now }
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            solicitadas: { $sum: 1 },
+            dispensadas: { $sum: { $ifNull: ["$Entregado", 0] } },
+            entregadas: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $lte: [{ $ifNull: ["$Pendiente", 0] }, 0] },
+                      { $gt: [{ $ifNull: ["$Entregado", 0] }, 0] }
+                    ]
+                  },
+                  1,
+                  0
+                ]
+              }
+            }
+          }
+        }
+      ]);
+
+      const resumen = response && response.length > 0 ? response[0] : {
+        solicitadas: 0,
+        dispensadas: 0,
+        entregadas: 0
+      };
+
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos: {
+          solicitadas: resumen.solicitadas || 0,
+          dispensadas: resumen.dispensadas || 0,
+          entregadas: resumen.entregadas || 0,
+          total: (resumen.solicitadas || 0) + (resumen.dispensadas || 0) + (resumen.entregadas || 0),
+          rango: {
+            desde: inicioMesActual,
+            hasta: now
+          }
+        }
+      };
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
+  },
+
+  obtenerArchivadasUltimosSeisMeses: async () => {
+    try {
+      const now = new Date();
+      const inicioMesActual = new Date(now.getFullYear(), now.getMonth(), 1);
+      const inicioRango = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - 5, 1);
+
+      // Se usan dos ramas para aprovechar índices por campo de fecha en alto volumen.
+      const response = await ModelLogs.aggregate([
+        {
+          $facet: {
+            conFechaEliminacion: [
+              {
+                $match: {
+                  FechaEliminacion: { $gte: inicioRango, $lte: now }
+                }
+              },
+              {
+                $group: {
+                  _id: {
+                    year: { $year: "$FechaEliminacion" },
+                    month: { $month: "$FechaEliminacion" }
+                  },
+                  total: { $sum: 1 }
+                }
+              }
+            ],
+            sinFechaEliminacion: [
+              {
+                $match: {
+                  FechaEliminacion: { $exists: false },
+                  FechaRegistro: { $gte: inicioRango, $lte: now }
+                }
+              },
+              {
+                $group: {
+                  _id: {
+                    year: { $year: "$FechaRegistro" },
+                    month: { $month: "$FechaRegistro" }
+                  },
+                  total: { $sum: 1 }
+                }
+              }
+            ]
+          }
+        },
+        {
+          $project: {
+            totales: { $concatArrays: ["$conFechaEliminacion", "$sinFechaEliminacion"] }
+          }
+        },
+        {
+          $unwind: "$totales"
+        },
+        {
+          $group: {
+            _id: "$totales._id",
+            total: { $sum: "$totales.total" }
+          }
+        }
+      ]).allowDiskUse(true);
+
+      const meses = [];
+      for (let i = 5; i >= 0; i--) {
+        const fecha = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - i, 1);
+        meses.push({
+          year: fecha.getFullYear(),
+          month: fecha.getMonth() + 1,
+          label: fecha.toLocaleString('es-CO', { month: 'long' })
+        });
+      }
+
+      const data = meses.map((mes) => {
+        const found = response.find(
+          (item) => item._id.year === mes.year && item._id.month === mes.month
+        );
+
+        return {
+          month: mes.month,
+          year: mes.year,
+          label: mes.label,
+          total: found ? found.total : 0,
+        };
+      });
+
+      const totalArchivadas = data.reduce((acc, item) => acc + item.total, 0);
+
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos: {
+          months: data,
+          totalArchivadas,
+          rango: {
+            desde: inicioRango,
+            hasta: now,
+          }
+        },
+      };
     } catch (e2) {
       return {
         status: constants.INTERNAL_ERROR_MESSAGE,

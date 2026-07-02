@@ -624,6 +624,106 @@ const repo = {
         failure_message: e2.message,
       };
     }
+  },
+
+  obtenerResumenUltimosTresMeses: async () => {
+    try {
+      const now = new Date();
+      const inicioMesActual = new Date(now.getFullYear(), now.getMonth(), 1);
+      const inicioRango = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - 2, 1);
+
+      const response = await Model.aggregate([
+        {
+          $match: {
+            FechaRegistro: { $gte: inicioRango, $lte: now }
+          }
+        },
+        {
+          $project: {
+            year: { $year: "$FechaRegistro" },
+            month: { $month: "$FechaRegistro" },
+            solicitadas: { $literal: 1 },
+            confirmadas: {
+              $cond: [
+                { $lte: [{ $ifNull: ["$Pendiente", 0] }, 0] },
+                1,
+                0
+              ]
+            },
+            pendientes: {
+              $cond: [
+                { $gt: [{ $ifNull: ["$Pendiente", 0] }, 0] },
+                1,
+                0
+              ]
+            }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              year: "$year",
+              month: "$month"
+            },
+            solicitadas: { $sum: "$solicitadas" },
+            confirmadas: { $sum: "$confirmadas" },
+            pendientes: { $sum: "$pendientes" }
+          }
+        }
+      ]).allowDiskUse(true);
+
+      const meses = [];
+      for (let i = 2; i >= 0; i--) {
+        const fecha = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - i, 1);
+        meses.push({
+          year: fecha.getFullYear(),
+          month: fecha.getMonth() + 1,
+          label: fecha.toLocaleString('es-CO', { month: 'long' })
+        });
+      }
+
+      const data = meses.map((mes) => {
+        const found = response.find(
+          (item) => item._id.year === mes.year && item._id.month === mes.month
+        );
+
+        return {
+          month: mes.month,
+          year: mes.year,
+          label: mes.label,
+          solicitadas: found ? found.solicitadas : 0,
+          confirmadas: found ? found.confirmadas : 0,
+          pendientes: found ? found.pendientes : 0
+        };
+      });
+
+      const totales = data.reduce((acc, item) => {
+        acc.solicitadas += item.solicitadas;
+        acc.confirmadas += item.confirmadas;
+        acc.pendientes += item.pendientes;
+        return acc;
+      }, { solicitadas: 0, confirmadas: 0, pendientes: 0 });
+
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos: {
+          months: data,
+          totales,
+          rango: {
+            desde: inicioRango,
+            hasta: now
+          }
+        },
+        failure_code: null,
+        failure_message: null,
+      };
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
   }
 
 
