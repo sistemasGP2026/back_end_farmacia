@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const bodyParser = require('body-parser');
 const routes = require('./routes')();
 const app = express();
@@ -8,8 +9,16 @@ app.use(function (req, res, next) {
   res.header("Access-Control-Allow-Origin", "*");
   next();
 });
-//app.use(bodyParser({ limit: '600mb' }));-
-app.use(bodyParser.json());
+// Aumentar límites para payloads grandes (evidencias en Base64)
+// Nota: si hay proxy (Nginx/Cloudflare/etc.) también debe ajustarse ahí.
+const BODY_LIMIT = process.env.BODY_LIMIT || '50mb';
+app.use(bodyParser.json({ limit: BODY_LIMIT }));
+app.use(bodyParser.urlencoded({ extended: true, limit: BODY_LIMIT }));
+
+// Static files (evidencias)
+// Se sirve desde la carpeta raíz del proyecto: FARMACIAV2.0/uploads
+app.use('/uploads', express.static(path.join(__dirname, '..', '..', 'uploads')));
+
 
 // Load api routes
 app.use('/', routes);

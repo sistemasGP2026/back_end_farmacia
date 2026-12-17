@@ -10,8 +10,10 @@ if (NODE_ENV === 'production' || NODE_ENV === 'test' || NODE_ENV === 'dev') {
 }
 
 const mongo = require('./helpers/mongo');
+const { startArchivePrescriptionsScheduler } = require('./jobs/archivePrescriptionsScheduler');
 mongo.connect().then((res) => {
     if (res) {
+        startArchivePrescriptionsScheduler();
         //Express Server
         const app = require('./app');
         app.listen(PORT, () => {

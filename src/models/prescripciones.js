@@ -57,8 +57,14 @@ const prescripcionesSchema = schema({
     DescripEspecialidad: String,
     NoPos: String,
     Pedido24horas: String,
-    Aprovechamiento: String 
+    Aprovechamiento: String,
+    InconsistenciaDispensacion: Boolean,
+    FechaInconsistencia: Date,
+    UsuarioInconsistencia: String,
+    IdentificacionUsuarioInconsistencia: String 
 });
+
+prescripcionesSchema.index({ FechaRegistro: 1 });
 
 const prescripciones = mongoose.model('prescripciones', prescripcionesSchema);
 module.exports = prescripciones;

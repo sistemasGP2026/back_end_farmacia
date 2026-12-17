@@ -27,6 +27,7 @@ async function handler(req, res, next) {
     //Response Object
     let oResponse = {
       datos: response.datos,
+      paginacion: response.paginacion,
       Error: false,
       Mensaje: "OK"
     }

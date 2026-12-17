@@ -8,6 +8,7 @@ const listarPorIdentificacion = require('./listarPorIdentificacion');
 const listarporestado = require('./listarporestado');
 const consultar = require('./consultar');
 const informe = require('./informe');
+const resumenUltimosTresMeses = require('./resumenUltimosTresMeses');
 
 module.exports = {
   listar,
@@ -20,4 +21,5 @@ module.exports = {
   consultar,
   listarporestado,
   informe,
+  resumenUltimosTresMeses
 }

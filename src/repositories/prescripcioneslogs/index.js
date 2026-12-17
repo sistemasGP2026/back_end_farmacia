@@ -14,6 +14,56 @@ uuidv1(v1options);
 
 const repo = {
 
+  consultar: async (filtros) => {
+    try {
+      const query = {};
+      const campos = {
+        UnidadFuncional: 'CodigoUnidadFuncional',
+        Administradora: 'CodigoAdministradora',
+        Plan: 'CodigoPlan',
+        CentroAtencion: 'CodigoCentroAtencion',
+        Modulo: 'CodigoModulo',
+        UsuarioEliminacion: 'UsuarioEliminacion',
+        MotivoEliminacion: 'MotivoEliminacion',
+        InconsistenciaDispensacion: 'InconsistenciaDispensacion'
+      };
+      
+      for (const campo of Object.keys(campos)) {
+        if (filtros[campo] !== undefined) {
+          query[campos[campo]] = filtros[campo];
+        }
+      }
+      if (filtros.FechaInicio) {
+        query.FechaRegistro = { $gte: filtros.FechaInicio, $lte: filtros.FechaFin };
+      }
+      if (filtros.cursor) {
+        query._id = { $lt: filtros.cursor };
+      }
+
+      const tamanoPagina = filtros.tamanoPagina || 100;
+      const datos = await Model.find(query).sort({ _id: -1 }).limit(tamanoPagina + 1).lean().exec();
+      const hayMas = datos.length > tamanoPagina;
+      if (hayMas) {
+        datos.pop();
+      }
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos,
+        paginacion: {
+          tamanoPagina,
+          hayMas,
+          siguienteCursor: hayMas ? String(datos[datos.length - 1]._id) : null
+        }
+      };
+    } catch (error) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: error.code,
+        failure_message: error.message
+      };
+    }
+  },
+
   listarPorPacientes: async (objData) => {
     try {
       //find query
@@ -507,6 +557,11 @@ const repo = {
       //find query
       let query = {};
 
+      
+      if (objData.InconsistenciaDispensacion === true) {
+        query.InconsistenciaDispensacion = true;
+      }
+
       if (objData.FechaInicio != null && objData.FechaInicio != "" && objData.FechaFin != null && objData.FechaFin != "") {
         let Fin = objData.FechaFin
         Fin = Fin + ":00.000Z"
@@ -520,7 +575,9 @@ const repo = {
       if (objData.UnidadFuncional) {
         query.CodigoUnidadFuncional = objData.UnidadFuncional;
       }
- 
+      if (objData.IdentificacionPaciente) {
+        query.IdentificacionPaciente = objData.IdentificacionPaciente;
+      }
       
 
       //find object
@@ -545,7 +602,11 @@ const repo = {
             Cantidad: "$Cantidad", 
             Pendiente:"$Pendiente",
             Entregado: "$Entregado",
-            MotivoEliminacion: "$MotivoEliminacion"
+            MotivoEliminacion: "$MotivoEliminacion",
+            InconsistenciaDispensacion: "$InconsistenciaDispensacion",
+            FechaInconsistencia: "$FechaInconsistencia",
+            UsuarioInconsistencia: "$UsuarioInconsistencia",
+            IdentificacionUsuarioInconsistencia: "$IdentificacionUsuarioInconsistencia"
           }
         }
       ]) 

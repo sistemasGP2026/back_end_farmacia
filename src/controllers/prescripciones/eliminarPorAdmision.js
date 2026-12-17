@@ -24,9 +24,7 @@ async function handler(req, res, next) {
         statusCode = 200;
     }
     //Response Object
-    let oResponse = {
-      datos: response.datos
-    }
+    let oResponse = response.estado || "Error";
 
     //return response
     if (statusCode !== 200) {

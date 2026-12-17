@@ -7,6 +7,7 @@ const agruparPacientes = require('./agruparPacientes');
 const consultarFiltros = require('./consultarFiltros');
 const eliminarPorAdmision = require('./eliminarPorAdmision');
 const informe = require('./informe');
+const consultar = require('./consultar')
 
 module.exports = {
   listarPorPacientes,
@@ -17,5 +18,6 @@ module.exports = {
   agruparPacientes,
   consultarFiltros,
   eliminarPorAdmision,
-  informe
+  informe,
+  consultar
 }

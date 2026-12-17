@@ -514,4 +514,120 @@ const repo = {
     }
   },
 
+  obtenerResumenUltimosTresMeses: async () => {
+    try {
+      const now = new Date();
+      const inicioMesActual = new Date(now.getFullYear(), now.getMonth(), 1);
+      const inicioRango = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - 2, 1);
+
+      const responseSolicitudes = await Model.aggregate([
+        {
+          $match: {
+            Fecha: { $gte: inicioRango, $lte: now }
+          }
+        },
+        {
+          $project: {
+            year: { $year: "$Fecha" },
+            month: { $month: "$Fecha" },
+            solicitadas: { $literal: 1 }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              year: "$year",
+              month: "$month"
+            },
+            solicitadas: { $sum: "$solicitadas" }
+          }
+        }
+      ]).allowDiskUse(true);
+
+      const responseEntregadas = await ModelDispensacion.aggregate([
+        {
+          $match: {
+            FechaRegistroDispensacion: { $gte: inicioRango, $lte: now }
+          }
+        },
+        {
+          $project: {
+            year: { $year: "$FechaRegistroDispensacion" },
+            month: { $month: "$FechaRegistroDispensacion" },
+            entregadas: { $literal: 1 }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              year: "$year",
+              month: "$month"
+            },
+            entregadas: { $sum: "$entregadas" }
+          }
+        }
+      ]).allowDiskUse(true);
+
+      const meses = [];
+      for (let i = 2; i >= 0; i--) {
+        const fecha = new Date(inicioMesActual.getFullYear(), inicioMesActual.getMonth() - i, 1);
+        meses.push({
+          year: fecha.getFullYear(),
+          month: fecha.getMonth() + 1,
+          label: fecha.toLocaleString('es-CO', { month: 'long' })
+        });
+      }
+
+      const data = meses.map((mes) => {
+        const solicitudesMes = responseSolicitudes.find(
+          (item) => item._id.year === mes.year && item._id.month === mes.month
+        );
+
+        const entregadasMes = responseEntregadas.find(
+          (item) => item._id.year === mes.year && item._id.month === mes.month
+        );
+
+        const solicitadas = solicitudesMes ? solicitudesMes.solicitadas : 0;
+        const confirmadas = entregadasMes ? entregadasMes.entregadas : 0;
+        const pendientes = Math.max(solicitadas - confirmadas, 0);
+
+        return {
+          month: mes.month,
+          year: mes.year,
+          label: mes.label,
+          solicitadas,
+          confirmadas,
+          pendientes
+        };
+      });
+
+      const totales = data.reduce((acc, item) => {
+        acc.solicitadas += item.solicitadas;
+        acc.confirmadas += item.confirmadas;
+        acc.pendientes += item.pendientes;
+        return acc;
+      }, { solicitadas: 0, confirmadas: 0, pendientes: 0 });
+
+      return {
+        status: constants.SUCCEEDED_MESSAGE,
+        datos: {
+          months: data,
+          totales,
+          rango: {
+            desde: inicioRango,
+            hasta: now
+          }
+        },
+        failure_code: null,
+        failure_message: null,
+      };
+    } catch (e2) {
+      return {
+        status: constants.INTERNAL_ERROR_MESSAGE,
+        failure_code: e2.code,
+        failure_message: e2.message,
+      };
+    }
+  },
+
 }; module.exports = repo;
