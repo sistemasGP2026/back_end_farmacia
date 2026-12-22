@@ -31,10 +31,17 @@ const getCredentials = () => {
 
 const connect = async (settings) => {
     const mongoCredentials = helper.getCredentials();
-    console.info(`Connecting to ${mongoCredentials.MONGO_URL}`);
+    // Con MONGO_URL en el entorno se usa esa conexion completa (Atlas); no se imprime porque lleva la clave.
+    const urlEntorno = process.env.MONGO_URL;
+    console.info(`Connecting to ${urlEntorno ? 'MONGO_URL' : mongoCredentials.MONGO_URL}`);
 
     try {
-        await mongoose.connect(mongoCredentials.MONGO_URL, {
+        await mongoose.connect(urlEntorno || mongoCredentials.MONGO_URL, urlEntorno ? {
+            useNewUrlParser: true,
+            useUnifiedTopology: true,
+            serverSelectionTimeoutMS: 8000,
+            poolSize: 5
+        } : {
             //user: mongoCredentials.MONGO_USER,
             //pass: mongoCredentials.MONGO_PASSWORD,
             //ssl: mongoCredentials.MONGO_SSL == '1' ? /* istanbul ignore next */ true : false,  //true for mongo atlas

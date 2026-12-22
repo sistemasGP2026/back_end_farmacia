@@ -1,6 +1,7 @@
 {
   "name": "api_rias",
   "version": "1.0.0",
+  "engines": { "node": "24.x" },
   "description": "Rias API",
   "main": "src/index.js",
   "scripts": {
