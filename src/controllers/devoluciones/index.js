@@ -5,7 +5,7 @@ const actualizar = require('./actualizar');
 const eliminar = require('./eliminar');
 const agruparPacientes = require('./agruparPacientes');
 const consultarFiltros = require('./consultarFiltros');
-const consultarporAdmision = require('./consultarPorAdmision');
+const consultarporAdmision = require('./consultarporAdmision');
 const informe = require('./informe');
 const resumenUltimosTresMeses = require('./resumenUltimosTresMeses');
 
