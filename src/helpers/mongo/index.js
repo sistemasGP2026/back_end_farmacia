@@ -50,7 +50,11 @@ const connect = async (settings) => {
             authSource: mongoCredentials.MONGO_AUTH_SOURCE,         //Auth DB
             reconnectTries: 30000,
             reconnectInterval: 1000,
-            useNewUrlParser: true
+            useNewUrlParser: true,
+            ...(process.env.VERCEL ? {
+                useUnifiedTopology: true,
+                serverSelectionTimeoutMS: 10000
+            } : {})
         });
 
 

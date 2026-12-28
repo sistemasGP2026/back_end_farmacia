@@ -9,6 +9,29 @@ app.use(function (req, res, next) {
   res.header("Access-Control-Allow-Origin", "*");
   next();
 });
+
+if (process.env.VERCEL) {
+  const mongo = require('./helpers/mongo');
+  let connectionPromise;
+
+  app.use((req, res, next) => {
+    if (mongo.isConnected()) {
+      return next();
+    }
+
+    if (!connectionPromise) {
+      connectionPromise = mongo.connect().finally(() => {
+        connectionPromise = null;
+      });
+    }
+
+    connectionPromise.then(() => next(), error => {
+      console.error('MongoDB connection failed:', error.message);
+      res.status(503).json({ errors: [{ message: 'Database unavailable' }] });
+    });
+  });
+}
+
 // Aumentar límites para payloads grandes (evidencias en Base64)
 // Nota: si hay proxy (Nginx/Cloudflare/etc.) también debe ajustarse ahí.
 const BODY_LIMIT = process.env.BODY_LIMIT || '50mb';
