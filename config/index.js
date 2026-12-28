@@ -1,4 +1,4 @@
-const env =  'test';
+const env =  'production';
 
 var defaultConfig;
 
