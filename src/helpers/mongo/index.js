@@ -17,8 +17,11 @@ const getCredentials = () => {
         MONGO_REPLICASET
     } = config.db.mongo;
 
+    const queryIndex = MONGO_HOST.indexOf('?');
+    const hosts = queryIndex === -1 ? MONGO_HOST : MONGO_HOST.slice(0, queryIndex);
+    const query = queryIndex === -1 ? '' : MONGO_HOST.slice(queryIndex);
+    const MONGO_URL = `mongodb://${hosts.replace(/\/$/, '')}/${MONGO_DATABASE}${query}`;
 
-    const MONGO_URL = `mongodb://${MONGO_HOST}/${MONGO_DATABASE}`;
     return {
         MONGO_URL,
         MONGO_USER,
