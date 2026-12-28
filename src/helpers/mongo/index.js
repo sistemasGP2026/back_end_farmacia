@@ -73,8 +73,8 @@ const connect = async (settings) => {
         return true;
 
     } catch (err) {
-        console.info('Mongodb connection error', JSON.stringify(err));
-        return false;
+        console.error('Mongodb connection error:', err.message);
+        throw err;
     }
 };
 

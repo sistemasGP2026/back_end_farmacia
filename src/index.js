@@ -25,5 +25,6 @@ mongo.connect().then((res) => {
         });
     }
 }).catch(err => {
-    console.log(err)
+    console.error('Backend startup failed:', err.message);
+    process.exitCode = 1;
 });
