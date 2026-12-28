@@ -1,16 +1,16 @@
 var config = {
-  env: 'test',
+  env: 'production',
   db: {
     
     mongo: {
-      MONGO_HOST:  'clusterrias-shard-00-00-ygnh9.azure.mongodb.net:27017,clusterrias-shard-00-01-ygnh9.azure.mongodb.net:27017,clusterrias-shard-00-02-ygnh9.azure.mongodb.net:27017'
+      MONGO_HOST:  'farmacia-shard-00-00.xnlwsi.mongodb.net:27017,farmacia-shard-00-01.xnlwsi.mongodb.net:27017,farmacia-shard-00-02.xnlwsi.mongodb.net:27017'
       ,MONGO_PORT: '27017'
       ,MONGO_SSL: 1
-      ,MONGO_DATABASE: 'RIAS_DB'
-      ,MONGO_USER: 'rias'
-      ,MONGO_PASSWORD: 'rt1_xxxx'
+      ,MONGO_DATABASE: 'Desarrollo'
+      ,MONGO_USER: 'Farmacia'
+      ,MONGO_PASSWORD: 'Gd3SS4KVh9uuBdPd'
       ,MONGO_AUTH_SOURCE: 'admin'
-      ,MONGO_REPLICASET:'ClusterRIAS-shard-0'
+      ,MONGO_REPLICASET:'atlas-118era-shard-0'
     }
     
   }, server: {
@@ -20,7 +20,7 @@ var config = {
   },
   scheduler: {
     archivePrescriptions: {
-      enabled: true,
+      enabled: false,
       intervalMinutes: 30,
       hoursThreshold: 48,
       batchSize: 500,
