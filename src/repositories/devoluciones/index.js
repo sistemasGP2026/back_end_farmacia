@@ -373,23 +373,34 @@ const repo = {
                 , TipoID: { $first: "$TipoID" }
                 , Identificacion: { $first: "$IdentificacionPaciente" }
                 , IdPaciente: { $first: "$IdPaciente" }
-                , NombreCama: { $first: "$NombreCama" }
                 , FechaNacimiento: { $first: "$FechaNacimiento" }
-                , FechaRegistro: { $first: "$FechaRegistro" }
-                , UnidadFuncional: { $first: "$NombreUnidadFuncional" }
-                , CodigoUnidadFuncional: { $first: "$CodigoUnidadFuncional" }
                 , Sexo: { $first: "$Sexo" }
-                , CodigoAdministradora: { $first: "$CodigoAdministradora" }
-                , CodigoCentroAtencion: { $first: "$CodigoCentroAtencion" }
-                , CodigoPlan: { $first: "$CodigoPlan" }
-                , NombrePlan: { $first: "$NombrePlan" }
-                , Caso: { $first: "$Caso" }
-                , NombreCentroAtencion: { $first: "$NombreCentroAtencion" }
-                , NombreUsuario: { $first: "$NombreUsuario" }
                 , TotalProductos: { $sum: 1 }
+                // datos de la devolucion mas reciente del paciente ($max compara primero FechaRegistro)
+                , Ultima: {
+                  $max: {
+                    FechaRegistro: "$FechaRegistro"
+                    , NombreCama: "$NombreCama"
+                    , UnidadFuncional: "$NombreUnidadFuncional"
+                    , CodigoUnidadFuncional: "$CodigoUnidadFuncional"
+                    , CodigoAdministradora: "$CodigoAdministradora"
+                    , CodigoCentroAtencion: "$CodigoCentroAtencion"
+                    , CodigoPlan: "$CodigoPlan"
+                    , NombrePlan: "$NombrePlan"
+                    , Caso: "$Caso"
+                    , NombreCentroAtencion: "$NombreCentroAtencion"
+                    , NombreUsuario: "$NombreUsuario"
+                  }
+                }
               }
-            }
-          ]).limit(100);
+            },
+            { $replaceRoot: { newRoot: { $mergeObjects: ["$$ROOT", "$Ultima"] } } },
+            { $project: { Ultima: 0 } },
+            // se escogen los 100 mas recientes y se muestran con lo ultimo al final
+            { $sort: { FechaRegistro: -1, _id: 1 } },
+            { $limit: 100 },
+            { $sort: { FechaRegistro: 1, _id: 1 } }
+          ]);
 
       //set values
       let status, failure_code, failure_message;
