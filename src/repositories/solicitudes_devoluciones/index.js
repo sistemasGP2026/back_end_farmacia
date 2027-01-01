@@ -130,7 +130,7 @@ const repo = {
       query[findObject.key] = findObject.value;
 
       //find object
-      let response = await Model.find(query).sort('Nombre');
+      let response = await Model.find(query).sort({ FechaRegistro: 1 });
 
       //set values
       let status, failure_code, failure_message;
